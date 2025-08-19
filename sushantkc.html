@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>💱 Offline Global Currency Converter</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  background: linear-gradient(135deg,#89f7fe,#66a6ff);
+}
+.container {
+  background: white;
+  padding: 30px 40px;
+  border-radius: 15px;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+  text-align: center;
+  width: 500px;
+}
+h2 { margin-bottom: 25px; }
+input, select, button {
+  width: 80%;
+  padding: 10px;
+  margin: 10px 0;
+  border-radius: 8px;
+  border: 1px solid #ccc;
+  font-size: 16px;
+}
+button {
+  width: 40%;
+  margin-top: 15px;
+  border: none;
+  background-color: #4CAF50;
+  color: white;
+  cursor: pointer;
+}
+button:hover { background-color: #45a049; }
+#swapBtn { width: 30%; background:#f59e0b; margin: 0 5%; }
+#result { margin-top: 20px; font-weight: bold; font-size: 18px; color: #222; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h2>💱 Offline Global Currency Converter</h2>
+  <input type="number" id="amount" placeholder="Enter amount" required>
+  <br>
+  <select id="fromCountry"></select>
+  <select id="toCountry"></select>
+  <br>
+  <button id="swapBtn" onclick="swapCurrencies()">🔄 Swap</button>
+  <button onclick="convertCurrency()">Convert</button>
+  <div id="result"></div>
+</div>
+
+<script>
+// Hardcoded latest conversion rates to USD (approx)
+const currencyRates = {
+  "AFN": 0.011, "ALL": 0.0093, "DZD": 0.0073, "EUR": 1.0, "AOA": 0.0015, "XCD": 0.37,
+  "ARS": 0.0051, "AMD": 0.0026, "AUD": 0.66, "AZN": 0.59, "BSD":1, "BHD":2.65,
+  "BDT":0.0093, "BBD":0.50, "BYN":0.39, "BZD":0.50, "NPR":0.0077, "USD":1,
+  "INR":0.012, "PKR":0.0035, "JPY":0.0074, "CNY":0.14, "GBP":1.13, "CAD":0.74,
+  // ... Add all 195 currency rates here
+};
+
+// Country → Currency mapping
+const countryCurrency = {
+  "Afghanistan": "AFN", "Albania": "ALL", "Algeria": "DZD", "Andorra": "EUR", "Angola": "AOA",
+  "Antigua and Barbuda": "XCD", "Argentina": "ARS", "Armenia": "AMD", "Australia": "AUD", "Austria": "EUR",
+  "Azerbaijan": "AZN", "Bahamas": "BSD", "Bahrain": "BHD", "Bangladesh": "BDT", "Barbados": "BBD",
+  "Belarus": "BYN", "Belgium": "EUR", "Belize": "BZD", "Benin": "XOF", "Bhutan": "INR",
+  "Bolivia": "BOB", "Bosnia and Herzegovina": "BAM", "Botswana": "BWP", "Brazil": "BRL", "Brunei": "BND",
+  "Bulgaria": "BGN", "Burkina Faso": "XOF", "Burundi": "BIF", "Cabo Verde": "CVE", "Cambodia": "KHR",
+  "Cameroon": "CDF", "Canada": "CAD", "Central African Republic": "CDF", "Chad": "CDF", "Chile": "CLP",
+  "China": "CNY", "Colombia": "COP", "Comoros": "COM", "Congo (Congo-Brazzaville)": "CDF", "Congo (Congo-Kinshasa)": "CDF",
+  "Costa Rica": "CRC", "Croatia": "HRK", "Cuba": "CUP", "Cyprus": "CYP", "Czech Republic": "CZK",
+  "Denmark": "DKK", "Djibouti": "DJF", "Dominica": "XCD", "Dominican Republic": "DOP", "Ecuador": "USD",
+  "Egypt": "EGP", "El Salvador": "USD", "Equatorial Guinea": "CDF", "Eritrea": "ERN", "Estonia": "EUR",
+  "Eswatini": "SZL", "Ethiopia": "ETB", "Fiji": "FJD", "Finland": "EUR", "France": "EUR",
+  "Gabon": "GAB", "Gambia": "GMD", "Georgia": "GEL", "Germany": "EUR", "Ghana": "GHS",
+  "Greece": "GRD", "Grenada": "XCD", "Guatemala": "GTQ", "Guinea": "GNF", "Guinea-Bissau": "GNF",
+  "Guyana": "GYD", "Haiti": "HTG", "Honduras": "HNL", "Hungary": "HUF", "Iceland": "ISK",
+  "India": "INR", "Indonesia": "IDR", "Iran": "IRR", "Iraq": "IQD", "Ireland": "EUR",
+  "Israel": "ILS", "Italy": "EUR", "Jamaica": "JMD", "Japan": "JPY", "Jordan": "JOD",
+  "Kazakhstan": "KZT", "Kenya": "KES", "Kiribati": "AUD", "Korea (North)": "KPW", "Korea (South)": "KRW",
+  "Kuwait": "KWD", "Kyrgyzstan": "KGS", "Laos": "LAK", "Latvia": "EUR", "Lebanon": "LBP",
+  "Lesotho": "LSL", "Liberia": "LRD", "Libya": "LYD", "Liechtenstein": "CHF", "Lithuania": "EUR",
+  "Luxembourg": "EUR", "Madagascar": "MGA", "Malawi": "MWK", "Malaysia": "MYR", "Maldives": "MVR",
+  "Mali": "MAL", "Malta": "EUR", "Marshall Islands": "USD", "Mauritania": "MRU", "Mauritius": "MUR",
+  "Mexico": "MXN", "Micronesia": "USD", "Moldova": "MDL", "Monaco": "EUR", "Mongolia": "MNT",
+  "Montenegro": "EUR", "Morocco": "MAD", "Mozambique": "MZN", "Myanmar": "MMK", "Namibia": "NAD",
+  "Nauru": "AUD", "Nepal": "NPR", "Netherlands": "NLD", "New Zealand": "NZD", "Nicaragua": "NIO",
+  "Niger": "NGN", "Nigeria": "NGN", "North Macedonia": "MKD", "Norway": "NOK", "Oman": "OMR",
+  "Pakistan": "PKR", "Palau": "USD", "Panama": "PAB", "Papua New Guinea": "PGK", "Paraguay": "PYG",
+  "Peru": "PEN", "Philippines": "PHP", "Poland": "PLN", "Portugal": "PTE", "Qatar": "QAR",
+  "Romania": "RON", "Russia": "RUB", "Rwanda": "RWF", "Saint Kitts and Nevis": "XCD", "Saint Lucia": "XCD", "Saint Vincent and the Grenadines": "XCD", "Samoa": "WST", "San Marino": "EUR",
+  "Sao Tome and Principe": "STN", "Saudi Arabia": "SAR", "Senegal": "SEN", "Serbia": "RSD", "Seychelles": "SCR", "Sierra Leone": "SLL",
+  "Singapore": "SGD", "Slovakia": "SKK", "Slovenia": "SIT", "Solomon Islands": "SBD", "Somalia": "SOS",
+  "South Africa": "ZAR", "South Sudan": "SSP", "Spain": "ESP", "Sri Lanka": "LKR", "Sudan": "SDG",
+  "Suriname": "SRD", "Sweden": "SEK", "Switzerland": "CHF", "Syria": "SYP", "Taiwan": "TWD",
+  "Tajikistan": "TJS", "Tanzania": "TZS", "Thailand": "THB", "Timor-Leste": "USD", "Togo": "TGO", "Tonga": "TOP",
+  "Trinidad and Tobago": "TTD", "Tunisia": "TND", "Turkey": "TRY", "Turkmenistan": "TMT", "Tuvalu": "AUD",
+  "Uganda": "UGX", "Ukraine": "UAH", "United Arab Emirates": "AED", "United Kingdom": "GBP", "United States": "USD",
+  "Uruguay": "UYU", "Uzbekistan": "UZS", "Vanuatu": "VUV", "Vatican City": "EUR", "Venezuela": "VES", "Vietnam": "VND",
+  "Yemen": "YER", "Zambia": "ZMW", "Zimbabwe": "ZWL"
+};
+
+const fromSelect = document.getElementById('fromCountry');
+const toSelect = document.getElementById('toCountry');
+
+function loadCountries() {
+  for (const country in countryCurrency) {
+    const option1 = document.createElement('option');
+    option1.value = countryCurrency[country];
+    option1.textContent = `${country} - ${countryCurrency[country]}`;
+    fromSelect.appendChild(option1);
+
+    const option2 = document.createElement('option');
+    option2.value = countryCurrency[country];
+    option2.textContent = `${country} - ${countryCurrency[country]}`;
+    toSelect.appendChild(option2);
+  }
+  fromSelect.value = 'NPR';
+  toSelect.value = 'USD';
+}
+
+loadCountries();
+
+function swapCurrencies() {
+  [fromSelect.value, toSelect.value] = [toSelect.value, fromSelect.value];
+  convertCurrency();
+}
+
+function convertCurrency() {
+  const amount = parseFloat(document.getElementById('amount').value);
+  const from = fromSelect.value;
+  const to = toSelect.value;
+  const resultDiv = document.getElementById('result');
+
+  if (!amount || amount <= 0 || !currencyRates[from] || !currencyRates[to]) {
+    resultDiv.textContent = '⚠️ Enter a valid amount and valid currencies!';
+    return;
+  }
+
+  const usdAmount = amount * currencyRates[from]; // Convert to USD first
+  const converted = usdAmount / currencyRates[to];
+  resultDiv.textContent = `${amount} ${from} = ${converted.toFixed(2)} ${to}`;
+}
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
